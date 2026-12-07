@@ -186,16 +186,16 @@ npm i "link:D:\code\dsh-yaoking-company-office"
 
 装过一次以后，**不要重跑「方法 2」那条不带版本号的安装命令**：pnpm 看到 lockfile 里已有的旧版本（`^1.0.1` 或 `1.0.1`）就认为满足，直接跳过 resolution，终端显示 `Already up to date`，版本停在原地。
 
-**主推写法（跨平台）**：把 `<版本号>` 换成 npm 页面上的最新版本号（本文写作时是 **1.4.0**，以 [npm 页面](https://www.npmjs.com/package/dsh-yaoking-company-office) 为准），显式带上版本：
+**主推写法（跨平台）**：把 `<版本号>` 换成 npm 页面上的最新版本号（本文写作时是 **1.5.0**，以 [npm 页面](https://www.npmjs.com/package/dsh-yaoking-company-office) 为准），显式带上版本：
 
 ```bash
-dsh plugin --profile web add dsh-yaoking-company-office@1.4.0
+dsh plugin --profile web add dsh-yaoking-company-office@1.5.0
 ```
 
 国内默认源（`registry.npmmirror.com`）**滞后**，刚发布的版本常常还没同步。想拿刚发布的版本，显式走官方源：
 
 ```bash
-dsh plugin --profile web add dsh-yaoking-company-office@1.4.0 --registry=https://registry.npmjs.org/
+dsh plugin --profile web add dsh-yaoking-company-office@1.5.0 --registry=https://registry.npmjs.org/
 ```
 
 > 这条会同时把 `dependencies` 写成具体版本、把包装进 `node_modules`；`dsh.profile.bundles` 里本来就有本包，**不会重复登记**（实测仍只有一条）。
@@ -378,6 +378,11 @@ cd $env:USERPROFILE\.dsh\profiles\web; npm rm dsh-yaoking-company-office
 - **员工预设禁用了 plan mode**：plan review 走的是另一条不受 90 秒限制的通道，员工一旦进去就会等一个不会来的签字，所以整组关掉。
 
 ## 更新日志
+
+### 1.5.0
+
+- **PM 换会话接得上**：PM 人设新增「跨会话接续」——新会话开工先读 `team/STATE.md`（上一个你的交接单），再判断这轮和旧活有没有关系：毫无关系就不翻 `team/runs/`，有关系只打开相关岗位最近的一份 task/report。`STATE.md` 就是 PM 的重要记录文件，每轮写成「现在 / 下一步 / 没收到汇报的活」，换人也能直接接手。派活后不轮询，等自动通知或巡检提醒。
+- **派活 20 分钟兜底巡检**：在 15 秒「会话结束」通知之外，再加一条独立巡检（`DSH_TEAM_SWEEP_MS`，默认 20 分钟）：派活即登记，扫到 `team/runs/` 里还没有 report、且员工会话已停的活，就给 PM 投一条带 role / taskId / 任务名的提醒（同一 task 只提醒一次，仍在中途的不打扰）；PM 名下派活全部收口时自动停表并投一条「巡检关闭」，不空转。只登记本进程派出的活，重启后不拿历史 task 打扰你。
 
 ### 1.4.0
 
