@@ -15,6 +15,8 @@
 - GitHub：<https://github.com/YaoJunhaoya/dsh-yaoking-company-office>
 - 装法见 [三、安装](#三安装)，升级见同一节的「更新（已经装过的人）」。不会命令行：DSH 的「插件」页 → 安装第三方插件 → 贴包名 → 重启。会命令行，一条就够：`dsh plugin --profile web add dsh-yaoking-company-office`（Windows / macOS / Linux 通用）。
 
+> **安装前提：DSH 0.3.0-rc.3 及以上（0.3.x）；0.2.x 会被拒装。** 版本范围写在 `package.json` 的 `engines.dsh`（`^0.3.0-rc.3`）：宿主不满足时，安装返回 `incompatible-version`；已经装上的会在启动时被跳过/禁用并在日志里打印原因。
+
 ---
 
 ## 一、这套东西是怎么跑的
@@ -75,6 +77,10 @@ PM 派活是**全自动**的：你在 PM 会话里说一句话，他调 `team_hi
 ---
 
 ## 三、安装
+
+> **安装前提：DSH 0.3.0-rc.3 及以上（0.2.x 会被拒装）。** 支持范围是 0.3.x（`0.3.0-rc.3` / `0.3.0-rc.4` / `0.3.0` 都可以）；0.4 及以后尚未验证，也会被拒装。版本不满足时，`dsh plugin add` / 插件页安装返回 `incompatible-version`；已经装上的旧版本会在启动日志里被点名禁用（0.2.1-alpha.3 及更早不认识 `engines.dsh`，不受这条保护，同样不要使用）。
+
+> `npm i` 本身不读 `engines.dsh`：在 0.2.x 上它可能把包装进 profile，但 DSH 启动时会跳过（日志里是 `skipping profile bundle ...`），等于不能用。要装请走 `dsh plugin` / 插件页。
 
 DSH 插件装在**当前 profile** 里（默认 `~/.dsh/profiles/web`；Windows 是 `%USERPROFILE%\.dsh\profiles\web`）。下面四种装法按推荐顺序，任选其一。
 
@@ -186,16 +192,16 @@ npm i "link:D:\code\dsh-yaoking-company-office"
 
 装过一次以后，**不要重跑「方法 2」那条不带版本号的安装命令**：pnpm 看到 lockfile 里已有的旧版本（`^1.0.1` 或 `1.0.1`）就认为满足，直接跳过 resolution，终端显示 `Already up to date`，版本停在原地。
 
-**主推写法（跨平台）**：把 `<版本号>` 换成 npm 页面上的最新版本号（本文写作时是 **1.6.0**，以 [npm 页面](https://www.npmjs.com/package/dsh-yaoking-company-office) 为准），显式带上版本：
+**主推写法（跨平台）**：把 `<版本号>` 换成 npm 页面上的最新版本号（本文写作时是 **1.7.0**，以 [npm 页面](https://www.npmjs.com/package/dsh-yaoking-company-office) 为准），显式带上版本：
 
 ```bash
-dsh plugin --profile web add dsh-yaoking-company-office@1.6.0
+dsh plugin --profile web add dsh-yaoking-company-office@1.7.0
 ```
 
 国内默认源（`registry.npmmirror.com`）**滞后**，刚发布的版本常常还没同步。想拿刚发布的版本，显式走官方源：
 
 ```bash
-dsh plugin --profile web add dsh-yaoking-company-office@1.6.0 --registry=https://registry.npmjs.org/
+dsh plugin --profile web add dsh-yaoking-company-office@1.7.0 --registry=https://registry.npmjs.org/
 ```
 
 > 这条会同时把 `dependencies` 写成具体版本、把包装进 `node_modules`；`dsh.profile.bundles` 里本来就有本包，**不会重复登记**（实测仍只有一条）。
@@ -378,6 +384,10 @@ cd $env:USERPROFILE\.dsh\profiles\web; npm rm dsh-yaoking-company-office
 - **员工预设禁用了 plan mode**：plan review 走的是另一条不受 90 秒限制的通道，员工一旦进去就会等一个不会来的签字，所以整组关掉。
 
 ## 更新日志
+
+### 1.7.0
+
+- **0.2.x 起不再支持**：`package.json` 新增 `engines.dsh: ^0.3.0-rc.3`（0.3.x）。用 `dsh plugin` / 插件页安装时，0.2.1-rc.1 及以后的 0.2.x 会被 `incompatible-version` 拒绝；已经装上的会在启动时被跳过/禁用并打印原因；更早的 0.2.x（如 0.2.1-alpha.3）不认识 `engines.dsh`，同样不要使用。0.4 及以后尚未验证，也会被拒装。
 
 ### 1.6.0
 
