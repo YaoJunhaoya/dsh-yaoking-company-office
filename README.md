@@ -186,16 +186,16 @@ npm i "link:D:\code\dsh-yaoking-company-office"
 
 装过一次以后，**不要重跑「方法 2」那条不带版本号的安装命令**：pnpm 看到 lockfile 里已有的旧版本（`^1.0.1` 或 `1.0.1`）就认为满足，直接跳过 resolution，终端显示 `Already up to date`，版本停在原地。
 
-**主推写法（跨平台）**：把 `<版本号>` 换成 npm 页面上的最新版本号（本文写作时是 **1.5.0**，以 [npm 页面](https://www.npmjs.com/package/dsh-yaoking-company-office) 为准），显式带上版本：
+**主推写法（跨平台）**：把 `<版本号>` 换成 npm 页面上的最新版本号（本文写作时是 **1.6.0**，以 [npm 页面](https://www.npmjs.com/package/dsh-yaoking-company-office) 为准），显式带上版本：
 
 ```bash
-dsh plugin --profile web add dsh-yaoking-company-office@1.5.0
+dsh plugin --profile web add dsh-yaoking-company-office@1.6.0
 ```
 
 国内默认源（`registry.npmmirror.com`）**滞后**，刚发布的版本常常还没同步。想拿刚发布的版本，显式走官方源：
 
 ```bash
-dsh plugin --profile web add dsh-yaoking-company-office@1.5.0 --registry=https://registry.npmjs.org/
+dsh plugin --profile web add dsh-yaoking-company-office@1.6.0 --registry=https://registry.npmjs.org/
 ```
 
 > 这条会同时把 `dependencies` 写成具体版本、把包装进 `node_modules`；`dsh.profile.bundles` 里本来就有本包，**不会重复登记**（实测仍只有一条）。
@@ -378,6 +378,13 @@ cd $env:USERPROFILE\.dsh\profiles\web; npm rm dsh-yaoking-company-office
 - **员工预设禁用了 plan mode**：plan review 走的是另一条不受 90 秒限制的通道，员工一旦进去就会等一个不会来的签字，所以整组关掉。
 
 ## 更新日志
+
+### 1.6.0
+
+- **团队面板嵌进原生侧栏**：以前是盖在侧栏上的浮层（`position:fixed`），会压住「插件 / 自动化任务 / 更多 / 工作区」。现在用 portal 挂进侧栏自己的滚动区，成为文档流里的一块：顺序是「导航行 → 团队面板 → 工作区」，跟着侧栏一起滚、不遮任何一行，侧栏收起时不渲染。找不到锚点的老宿主仍回退旧浮层，不会白屏。
+- **支持 DSH 0.3.0**：按 0.3.0 的侧栏结构（`[data-sidebar-scrollport]`、`sidebar.workspaces` 区域）重新定位；`cordis.patch.yml` 与 devteam / staff 两个预设跟 0.3.0 内置预设逐字段对齐；同时在 0.2.1 上保持可用。
+- **修好「员工结束 → PM 收到通知」**：这条以前**一次都没送达过**。原因是通知调用 `sessionController.prompt(request)` 少传了必填的第二个参数 `signal`（宿主第一行就 `signal.throwIfAborted()`），异常被空 `catch` 吞掉；派活那条 prompt 传了 signal，所以派活一直正常。现在所有通知走同一条投递队列：每个 PM 会话一条 FIFO，一条一条投、不合并；失败按同 `requestId` 重试（宿主去重，不会重复投递），超过次数记 `failed`；PM 会话已不存在则记 `dropped` 并丢弃，**绝不转投别的 PM**。pending 与最近失败原因可在 `team_status` 里查。
+- **20 分钟兜底巡检修正**：以前把「PM 空闲」当成「PM 已结束」，一跑就把登记全清了，提醒永远不会发生；现在只有 PM 会话确实不存在才丢弃，空闲照常提醒。
 
 ### 1.5.0
 

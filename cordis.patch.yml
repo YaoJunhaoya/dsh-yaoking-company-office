@@ -5,21 +5,46 @@
 #   这一行现在有**两个副本**：
 #     · preset-company-office       → config.id: devteam（PM 会话）
 #     · preset-company-office-staff → config.id: staff  （员工会话）
-#   两份 plugins 都是上游 standard 的 22 行原样复制（id 与顺序一致）；staff 由 devteam
+#   两份 plugins 都是上游 standard 的 24 行原样复制（id 与顺序一致；DSH 0.3.0 是 24 行，
+#   0.2.1 是 22 行，加的两行见下面「0.3.0 对齐」）；staff 由 devteam
 #   逐字复制而来，只准出现「差异 B」那四条。**两份必须各自独立维护，绝不允许合并成一份。**
 #
-# 差异 A：devteam 相对上游 standard（三处）
-#     · persona.prefix 换成项目经理人设（PM 负责拆活/派活/验收，与员工完全不同）；
-#     · agent-instructions 多一个 projectRootMarkers: [".git", "team"]，
+# 共同偏离（devteam 与 staff 都有，相对上游 standard 的两处，均为「更严/更适配本项目」）：
+#     · agent-instructions 多一个 projectRootMarkers: ['.git', 'team']，
 #       让没跑过 git init 的项目也能把 <项目根>/AGENTS.md 加载给会话；
+#     · tool-plugin-manager / tool-plugin-market 保持 disabled: true。
+#       上游 standard 写的是 disabled: !!js "!ctx.get('profileContext')"（profile 里会打开），
+#       这里不跟：这两个工具就是用来改 profile 插件集的，等于让会话去动 ~/.dsh；
+#       本包 v1.x 一直关着，本轮只做 0.3.0 对齐，不顺手扩权。要开另派活。
+#
+# 差异 A：devteam 相对上游 standard（两处）
+#     · persona.prefix 换成项目经理人设（PM 负责拆活/派活/验收，与员工完全不同）；
 #     · plugins 末尾多一行 team-tools（三个 team_* 工具，只在本 preset 的会话里可见）。
 #
-# 差异 B：staff 相对 devteam（四处，这也是全文件唯一该有的差异）
+# 差异 B：staff 相对 devteam（四处，这也是两份之间唯一该有的差异）
 #     · 删掉末尾的 team-tools 行 —— 员工不许有 team_* 工具，隔离红线不能破；
 #     · tool-ask-user 配成 config: {mode: timed, timeout: 90}（理由见下，不是可选项）；
 #     · persona.prefix 换成员工人设（只写自己岗位目录、不等真人回答）；
 #     · planning 组配 disabled: true + config: [] —— 员工整组禁用 plan mode（理由见下）。
 #   其余逐字相同，包括 agent-instructions 的 projectRootMarkers（员工也要读项目根 AGENTS.md）。
+#
+# ── DSH 0.3.0 对齐（本文件相对 v1.5.0 的改动，2026-12-17）──────────────────────
+# 上游 0.2.1 → 0.3.0 的 standard preset 一共改了六处，两份 preset 都照改：
+#   1) skill-filesystem 加 config.customSkillDirs：把 @deepseek-ai/dsh-agent-preset/skills
+#      里的 dsh-doc / dsh-upgrade-plugin 挂进技能目录（0.3.0 新做法，不配就少这两个技能）；
+#   2) 删掉 tool-subagent-list-agents 行：0.3.0 的 @deepseek-ai/dsh-tool-subagent-control
+#      **不再导出 ./list-agents 子路径**（0.2.1 有 ./list-agents；0.3.0 的 exports 只剩
+#      . / ./src/* / ./package.json / ./locale/*.json），list_agents 改由
+#      主插件 apply() 里的 registerListAgents() 注册。留着这行 Loader 解析不到路径，整条 preset 会 broken；
+#   3) tool-subagent-control 加 config.interrupt: false（上游同款：不注册 interrupt_agent）；
+#   4) tool-subagent 的 modelSelectionSettings: true → modelSelection: true + modelDiscovery: true
+#      （0.3.0 的 Config 里没有 modelSelectionSettings 这个键，旧值会被 schema 忽略 = 选模型能力静默丢失）；
+#   5) 新增 tool-cordis（@deepseek-ai/dsh-tool-cordis，只读的运行时 API 探查）；
+#   6) 新增 tool-document（@deepseek-ai/dsh-tool-document，Office 渲染/转换/重算）。
+# devteam / staff 的 order 也从 5/6 挪到 6/7：0.3.0 新增的 cordis preset 占了 5，
+# 挪一位后本包两条仍排在所有内置 preset 之后（内置：standard 1 / chat 2 / ptc 3 / minimal 4 / cordis 5）。
+# 上游升级动作不变：先 diff 上游 web-app/presets/standard.patch.yml，再改两份，最后跑
+# code-guard/check-staff-preset.mjs（它会顺手核对本文件里每个 name 在指定 0.3.0 树里存在）。
 #
 # 为什么 staff 必须 timed（2026-11-23 老板实测：员工问一句卡了 34 分钟）：
 #   宿主的 @deepseek-ai/dsh-tool-ask-user 默认 mode: 'legacy'（lib/index.js 的 Config
@@ -71,35 +96,32 @@
 #   进而把 lib/client.js（左侧「团队」面板）注入浏览器 —— 客户端半部靠 Loader 条目发现，
 #   没有这行就永远不加载。team_* 仍然只在 preset 作用域内可见，隔离不变。
 #
-# ── macOS 固定用应用内目录浏览器，不用系统 NSOpenPanel（本文件最前面的三行 patch）──
-# 为什么：dsh-web-app 的 auto 后端在 macOS + loopback 下解析成 native，走
-#   `osascript -l JavaScript` 调 NSOpenPanel（dsh-host-directory-picker-native 的 MAC_PANEL）。
-#   脚本宿主里的 NSOpenPanel 侧栏会被沙箱/TCC 与前台激活判灰（整块点不动、偶尔又能点），
-#   而且不能当场新建文件夹。这是 macOS 面板自身的问题，DSH 与插件都改不了它。
-# 做法：bundle patch 层晚于 dsh-web-app，按 id 盖掉 auto 行（只在 darwin 禁用），
-#   再插入 browse 后端的宿主面 + 客户端面；两者都只在非 darwin 禁用，所以别的平台维持原样。
-#   browse 是纯应用内浏览器：面包屑（路径可编辑）、子目录列表、新建文件夹，跨平台/远端都能用。
-#   面板客户端（lib/client.js）已做后端自适配：listDirectory 可用就开自绘对话框，
-#   抛 directory-picker/unavailable 时回退原来的 pickDirectory()（native 平台不回归）。
-# 回滚：把下面 `- id: directory-picker` 两行，以及 insert 列表里的 directory-picker-browse /
-#   directory-picker-browse-ui 两行删掉即可；macOS 立刻回到 dsh-web-app 的 auto 后端（系统面板）。
-# 注意：不要再写第二个顶层 `insert:`，browse 两行必须并进下面同一个 insert 列表。
-- id: directory-picker
-  disabled: !!js process.platform === 'darwin'
+# ── 0.3.0 已删除：macOS 强制 browse 后端的 patch（v1.5.0 里文件开头的三行）──────
+# 为什么删：0.3.0 把 directory-picker 改成了「auto 在启动时解析一次 → 动态挂 native 或 browse
+#   后端 → 通过 webserver/index-inject 广播 __DSH_DIRECTORY_PICKER_BACKEND__，浏览器半部再按
+#   广播注册 directory.browser 出口」。老的「darwin 禁用 auto + 自挂 browse 后端 + 自挂 browse UI」
+#   在新机制下有两处硬伤：
+#   1) @deepseek-ai/dsh-client-ui-directory-picker-browse 已由 dsh-web-app 无条件挂载
+#      （它的 ui-directory-picker-browse 行），再插一份 = 同一个 slot factory
+#      directory.browser.web 注册两次；dsh-client-ui-slots 的 registerFactory 会抛
+#      'slot factory "directory.browser.web" already has a definition'，
+#      而且抛在浏览器端 —— macOS 上团队面板会直接加载失败。
+#   2) 禁用 auto 就没人广播 __DSH_DIRECTORY_PICKER_BACKEND__、也没人注册 directory.browser 出口，
+#      宿主自己的目录选择流（侧栏新建工作区 / conversation hero / workspace picker）全都拿不到面板。
+# 做法：整段删掉，directory-picker 交回 0.3.0 的 auto 自己决定（macOS 解析为 native）。
+#   lib/client.js 本来就是自适配的：listDirectory 抛目录浏览不可用时回退 pickDirectory()（系统面板），
+#   所以面板功能不受影响，只是 macOS 上用的是系统 NSOpenPanel（老的面板侧栏判灰问题可能复现）。
+# 想把 macOS 拉回应用内浏览，得在 darwin 上自己广播 browse 广告 + 挂 browse 后端 —— 那是新插件，
+#   不在本次 0.3.0 对齐范围内（取舍见 code-guard/REPORT.md）。
+# 注意：本文件只有一个顶层 patch 行（下面这个 insert），不要再写第二个。
 - insert:
-    - id: directory-picker-browse
-      name: '@deepseek-ai/dsh-host-directory-picker-browse'
-      disabled: !!js process.platform !== 'darwin'
-    - id: directory-picker-browse-ui
-      name: '@deepseek-ai/dsh-client-ui-directory-picker-browse'
-      disabled: !!js process.platform !== 'darwin'
     - id: preset-company-office
       name: '@deepseek-ai/dsh-agent-preset'
       config:
         id: devteam
         name: 开发团队
         description: 项目经理：在各员工子工作区开会话派活、读 team/runs 验收。
-        order: 5
+        order: 6
         plugins:
           - id: persona
             name: '@deepseek-ai/dsh-persona'
@@ -183,6 +205,11 @@
             name: '@deepseek-ai/dsh-tool-schedule'
           - id: skill-filesystem
             name: '@deepseek-ai/dsh-skill-filesystem'
+            # 0.3.0 新做法：把 @deepseek-ai/dsh-agent-preset 自带的 skills 目录
+            # （dsh-doc / dsh-upgrade-plugin）挂进技能根。两份 preset 都要，缺了这两个技能就看不到。
+            config:
+              customSkillDirs:
+                - !!js process.getBuiltinModule('node:path').join(process.getBuiltinModule('node:path').dirname(process.getBuiltinModule('node:module').createRequire(baseUrl).resolve('@deepseek-ai/dsh-agent-preset/package.json')), 'skills')
           - id: tool-skill
             name: '@deepseek-ai/dsh-tool-skill'
           - id: command-goal
@@ -235,14 +262,17 @@
             config:
               - id: tool-subagent-control
                 name: '@deepseek-ai/dsh-tool-subagent-control'
-              - id: tool-subagent-list-agents
-                name: '@deepseek-ai/dsh-tool-subagent-control/list-agents'
+                # 0.3.0：list_agents / send_message 由主插件注册；interrupt: false 关掉 interrupt_agent。
+                config:
+                  interrupt: false
               - id: tool-subagent
                 name: '@deepseek-ai/dsh-tool-subagent'
                 config:
                   provider: spawn
                   toolName: subagent
-                  modelSelectionSettings: true
+                  # 0.3.0 的键名：modelSelectionSettings 已不存在，改 modelSelection + modelDiscovery。
+                  modelSelection: true
+                  modelDiscovery: true
               - id: tool-subagent-fork
                 name: '@deepseek-ai/dsh-tool-subagent'
                 config:
@@ -265,8 +295,14 @@
             config:
               fetch: true
               searchTimeoutMs: 60000
+          # 0.3.0 新增：只读运行时 API 探查（需宿主 cordisInspect，web profile 由 cordis-host-runner 提供）。
+          - id: tool-cordis
+            name: '@deepseek-ai/dsh-tool-cordis'
           - id: present
             name: '@deepseek-ai/dsh-tool-present'
+          # 0.3.0 新增：Office 文档渲染/转换/重算工具。
+          - id: tool-document
+            name: '@deepseek-ai/dsh-tool-document'
           - id: tool-plugin-manager
             name: '@deepseek-ai/dsh-plugin-manager/tools'
             disabled: true
@@ -291,7 +327,7 @@
         id: staff
         name: 员工
         description: 员工：只在自己的岗位目录产出，不等人回答，按最保守方案推进并写 REPORT。
-        order: 6
+        order: 7
         plugins:
           - id: persona
             name: '@deepseek-ai/dsh-persona'
@@ -329,6 +365,11 @@
             name: '@deepseek-ai/dsh-tool-schedule'
           - id: skill-filesystem
             name: '@deepseek-ai/dsh-skill-filesystem'
+            # 0.3.0 新做法：把 @deepseek-ai/dsh-agent-preset 自带的 skills 目录
+            # （dsh-doc / dsh-upgrade-plugin）挂进技能根。两份 preset 都要，缺了这两个技能就看不到。
+            config:
+              customSkillDirs:
+                - !!js process.getBuiltinModule('node:path').join(process.getBuiltinModule('node:path').dirname(process.getBuiltinModule('node:module').createRequire(baseUrl).resolve('@deepseek-ai/dsh-agent-preset/package.json')), 'skills')
           - id: tool-skill
             name: '@deepseek-ai/dsh-tool-skill'
           - id: command-goal
@@ -368,14 +409,17 @@
             config:
               - id: tool-subagent-control
                 name: '@deepseek-ai/dsh-tool-subagent-control'
-              - id: tool-subagent-list-agents
-                name: '@deepseek-ai/dsh-tool-subagent-control/list-agents'
+                # 0.3.0：list_agents / send_message 由主插件注册；interrupt: false 关掉 interrupt_agent。
+                config:
+                  interrupt: false
               - id: tool-subagent
                 name: '@deepseek-ai/dsh-tool-subagent'
                 config:
                   provider: spawn
                   toolName: subagent
-                  modelSelectionSettings: true
+                  # 0.3.0 的键名：modelSelectionSettings 已不存在，改 modelSelection + modelDiscovery。
+                  modelSelection: true
+                  modelDiscovery: true
               - id: tool-subagent-fork
                 name: '@deepseek-ai/dsh-tool-subagent'
                 config:
@@ -401,8 +445,14 @@
             config:
               fetch: true
               searchTimeoutMs: 60000
+          # 0.3.0 新增：只读运行时 API 探查（需宿主 cordisInspect，web profile 由 cordis-host-runner 提供）。
+          - id: tool-cordis
+            name: '@deepseek-ai/dsh-tool-cordis'
           - id: present
             name: '@deepseek-ai/dsh-tool-present'
+          # 0.3.0 新增：Office 文档渲染/转换/重算工具。
+          - id: tool-document
+            name: '@deepseek-ai/dsh-tool-document'
           - id: tool-plugin-manager
             name: '@deepseek-ai/dsh-plugin-manager/tools'
             disabled: true
